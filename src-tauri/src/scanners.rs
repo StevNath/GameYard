@@ -121,47 +121,33 @@ fn scan_custom_path(path: &Path) -> Vec<DiscoveredGame> {
                 })
                 .unwrap_or_default();
 
-            // Also check if this is a known library folder name (e.g., "games" for HoyoPlay)
-            let candidate_name = candidate.file_name().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
-            let is_known_library_folder = candidate_name == "games" || candidate_name == "library";
+            let mut game_subdirs: Vec<PathBuf> = subdirs
+                .iter()
+                .filter(|subdir| find_best_game_exe(subdir).is_some())
+                .cloned()
+                .collect();
 
-            let mut has_multiple_games = false;
-            let mut game_subdirs: Vec<PathBuf> = Vec::new();
-            for subdir in &subdirs {
-                if find_best_game_exe(subdir).is_some() {
-                    game_subdirs.push(subdir.clone());
-                    if has_multiple_games {
-                        // Found at least 2 subdirs with valid executables -> treat as library folder
-                        break;
-                    }
-                    has_multiple_games = true;
+            // Fewer than 2 direct game dirs: also look one level deeper for the Hoyo
+            // layout (HoYoPlay\games\<game>) that hides game dirs behind a "games" folder.
+            if game_subdirs.len() < 2 {
+                let nested: Vec<PathBuf> = subdirs
+                    .iter()
+                    .flat_map(|subdir| fs::read_dir(subdir).into_iter().flatten().flatten())
+                    .map(|entry| entry.path())
+                    .filter(|nested| {
+                        nested.is_dir()
+                            && is_hoyo_game_dir(nested.file_name().and_then(|v| v.to_str()).unwrap_or(""))
+                            && find_best_game_exe(nested).is_some()
+                    })
+                    .collect();
+                if !nested.is_empty() {
+                    game_subdirs = nested;
                 }
             }
 
-            // For known library folders (like HoyoPlay\games), also check if any subdir is a known Hoyo game
-            if is_known_library_folder && !has_multiple_games {
-                for subdir in &subdirs {
-                    let subdir_name = subdir.file_name().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
-                    if subdir_name.contains("genshin") || subdir_name.contains("honkai") || subdir_name.contains("starrail") || subdir_name.contains("zenless") || subdir_name.contains("zzz") {
-                        if find_best_game_exe(subdir).is_some() {
-                            game_subdirs.push(subdir.clone());
-                            if game_subdirs.len() >= 2 {
-                                has_multiple_games = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
-            if has_multiple_games || (is_known_library_folder && game_subdirs.len() >= 1) {
+            if !game_subdirs.is_empty() {
                 // Scan each subdirectory as a separate game
-                let target_dirs = if is_known_library_folder && !has_multiple_games {
-                    game_subdirs
-                } else {
-                    subdirs
-                };
-                for subdir in target_dirs {
+                for subdir in game_subdirs {
                     if let Some(exe) = find_best_game_exe(&subdir) {
                         let Some(title) = subdir.file_name().and_then(|value| value.to_str()) else {
                             continue;
@@ -399,6 +385,13 @@ fn is_version_folder(name: &str) -> bool {
         name.as_str(),
         "temp" | "tmp" | "cache" | "logs" | "log" | "backup" | "backups" | "old"
     )
+}
+
+fn is_hoyo_game_dir(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase().replace([' ', '-', '_'], "");
+    ["genshin", "honkai", "starrail", "zenless", "zzz"]
+        .iter()
+        .any(|keyword| lower.contains(keyword))
 }
 
 fn is_skipped_asset_dir(name: &str) -> bool {
@@ -882,5 +875,41 @@ mod battle_net {
                 })
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scan_custom_path_expands_nested_hoyo_library() {
+        let root = std::env::temp_dir().join(format!("gameyard_scan_test_{}", std::process::id()));
+        let hoyo = root.join("HoYoPlay");
+        let exes = [
+            ("Genshin Impact game", "GenshinImpact.exe"),
+            ("Star Rail Games", "StarRail.exe"),
+            ("ZenlessZoneZero Game", "ZenlessZoneZero.exe"),
+        ];
+        fs::create_dir_all(hoyo.join("1.20.1.392")).unwrap();
+        for (dir, exe) in exes {
+            let game_dir = hoyo.join("games").join(dir);
+            fs::create_dir_all(&game_dir).unwrap();
+            fs::write(game_dir.join(exe), b"").unwrap();
+        }
+
+        let mut titles: Vec<String> = scan_custom_path(&root).into_iter().map(|g| g.title).collect();
+        titles.sort();
+        assert_eq!(
+            titles,
+            ["Genshin Impact game", "Star Rail Games", "ZenlessZoneZero Game"]
+        );
+
+        let mut nested_titles: Vec<String> =
+            scan_custom_path(&hoyo).into_iter().map(|g| g.title).collect();
+        nested_titles.sort();
+        assert_eq!(nested_titles, titles);
+
+        fs::remove_dir_all(&root).unwrap();
     }
 }

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root,
-[data-theme='dark'] {
+[data-theme='candy-on-black'] {
   --gy-bg: #000000;
   --gy-surface: #0d0d0d;
   --gy-elevated: #141414;
@@ -15,7 +15,19 @@
   --gy-warning: #f59e0b;
 }
 
-[data-theme='light'] {
+[data-theme='grid-mode'] {
+  --gy-bg: #0e141b;
+  --gy-surface: #171d25;
+  --gy-elevated: #3d4450;
+  --gy-border: #3d4450;
+  --gy-ink: #ffffff;
+  --gy-muted: #a3a3a3;
+  --gy-accent: #4ade80;
+  --gy-accent-ink: #000000;
+  --gy-warning: #f59e0b;
+}
+
+[data-color-mode='light'] {
   --gy-bg: #f4f4f0;
   --gy-surface: #ffffff;
   --gy-elevated: #eaeae4;
@@ -25,6 +37,11 @@
   --gy-accent: #111111;
   --gy-accent-ink: #ffffff;
   --gy-warning: #d97706;
+}
+
+[data-theme='grid-mode'][data-color-mode='light'] {
+  --gy-accent: #15803d;
+  --gy-accent-ink: #ffffff;
 }
 
 * {

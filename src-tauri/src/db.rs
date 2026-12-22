@@ -41,6 +41,8 @@ pub struct GameItem {
     pub status_message: String,
     pub icon_cache_path: Option<String>,
     pub cover_cache_path: Option<String>,
+    pub hero_cache_path: Option<String>,
+    pub logo_cache_path: Option<String>,
     pub total_playtime_seconds: i64,
     pub last_played_at: Option<String>,
     pub pin_slot: i64,
@@ -112,6 +114,8 @@ pub fn init(app: &AppHandle) -> Result<Database, String> {
                  status_message TEXT NOT NULL DEFAULT '',
                  icon_cache_path TEXT,
                  cover_cache_path TEXT,
+                 hero_cache_path TEXT,
+                 logo_cache_path TEXT,
                  total_playtime_seconds INTEGER NOT NULL DEFAULT 0,
                  last_played_at TEXT,
                  pin_slot INTEGER NOT NULL DEFAULT 0,
@@ -144,6 +148,10 @@ pub fn init(app: &AppHandle) -> Result<Database, String> {
         )
         .map_err(|e| e.to_string())?;
 
+    // shortcut: CREATE TABLE IF NOT EXISTS never adds columns to existing DBs, upgrade to a versioned migration when the schema grows further
+    let _ = connection.execute("ALTER TABLE games ADD COLUMN hero_cache_path TEXT", []);
+    let _ = connection.execute("ALTER TABLE games ADD COLUMN logo_cache_path TEXT", []);
+
     Ok(Database {
         connection: Arc::new(Mutex::new(connection)),
     })
@@ -163,6 +171,7 @@ pub fn list_games(db: &Database, filter: Option<&LibraryFilter>) -> Result<Vec<G
                     "SELECT id, title, short_code, storefront, external_app_id, launch_uri,
                             executable_path, install_dir, drive_letter, size_bytes, is_installed,
                             install_state, status_message, icon_cache_path, cover_cache_path,
+                            hero_cache_path, logo_cache_path,
                             total_playtime_seconds, last_played_at, pin_slot, auto_kill_client,
                             created_at, updated_at
                      FROM games
@@ -184,6 +193,7 @@ pub fn list_games(db: &Database, filter: Option<&LibraryFilter>) -> Result<Vec<G
                     "SELECT id, title, short_code, storefront, external_app_id, launch_uri,
                             executable_path, install_dir, drive_letter, size_bytes, is_installed,
                             install_state, status_message, icon_cache_path, cover_cache_path,
+                            hero_cache_path, logo_cache_path,
                             total_playtime_seconds, last_played_at, pin_slot, auto_kill_client,
                             created_at, updated_at
                      FROM games
@@ -232,6 +242,7 @@ pub fn get_game(db: &Database, game_id: &str) -> Result<Option<GameItem>, String
             "SELECT id, title, short_code, storefront, external_app_id, launch_uri,
                     executable_path, install_dir, drive_letter, size_bytes, is_installed,
                     install_state, status_message, icon_cache_path, cover_cache_path,
+                    hero_cache_path, logo_cache_path,
                     total_playtime_seconds, last_played_at, pin_slot, auto_kill_client,
                     created_at, updated_at
              FROM games WHERE id = ?1",
@@ -289,6 +300,32 @@ pub fn update_game_icon(db: &Database, game_id: &str, icon_path: &str) -> Result
     Ok(changed == 1)
 }
 
+pub fn update_game_artwork(
+    db: &Database,
+    game_id: &str,
+    hero_url: Option<String>,
+    cover_url: Option<String>,
+    icon_url: Option<String>,
+    logo_url: Option<String>,
+) -> Result<GameItem, String> {
+    {
+        let connection = db.connection.lock().map_err(|e| e.to_string())?;
+        connection
+            .execute(
+                "UPDATE games SET
+                    hero_cache_path = COALESCE(?1, hero_cache_path),
+                    cover_cache_path = COALESCE(?2, cover_cache_path),
+                    icon_cache_path = COALESCE(?3, icon_cache_path),
+                    logo_cache_path = COALESCE(?4, logo_cache_path),
+                    updated_at = ?5
+                 WHERE id = ?6",
+                params![hero_url, cover_url, icon_url, logo_url, now_timestamp(), game_id],
+            )
+            .map_err(|e| e.to_string())?;
+    }
+    get_game(db, game_id)?.ok_or_else(|| "game not found".to_string())
+}
+
 pub fn record_play_session(
     db: &Database,
     game_id: &str,
@@ -343,6 +380,8 @@ pub fn upsert_discovered_game(db: &Database, discovered: &DiscoveredGame) -> Res
         status_message: "Installed, Ready".to_string(),
         icon_cache_path: None,
         cover_cache_path: None,
+        hero_cache_path: None,
+        logo_cache_path: None,
         total_playtime_seconds: 0,
         last_played_at: None,
         pin_slot: 0,
@@ -424,12 +463,14 @@ fn row_to_game(row: &rusqlite::Row<'_>) -> rusqlite::Result<GameItem> {
         status_message: row.get(12)?,
         icon_cache_path: row.get(13)?,
         cover_cache_path: row.get(14)?,
-        total_playtime_seconds: row.get(15)?,
-        last_played_at: row.get(16)?,
-        pin_slot: row.get(17)?,
-        auto_kill_client: row.get::<_, i64>(18)? != 0,
-        created_at: row.get(19)?,
-        updated_at: row.get(20)?,
+        hero_cache_path: row.get(15)?,
+        logo_cache_path: row.get(16)?,
+        total_playtime_seconds: row.get(17)?,
+        last_played_at: row.get(18)?,
+        pin_slot: row.get(19)?,
+        auto_kill_client: row.get::<_, i64>(20)? != 0,
+        created_at: row.get(21)?,
+        updated_at: row.get(22)?,
     })
 }
 
@@ -674,6 +715,8 @@ pub fn import_game(
         status_message: "DIRECT .EXE".to_string(),
         icon_cache_path: None,
         cover_cache_path: None,
+        hero_cache_path: None,
+        logo_cache_path: None,
         total_playtime_seconds: 0,
         last_played_at: None,
         pin_slot: 0,

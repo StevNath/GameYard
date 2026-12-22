@@ -23,9 +23,13 @@ import {
   ipcUninstallGame,
   ipcHideToTray,
   ipcShowFromTray,
+  ipcListSteamGridDBArtwork,
+  ipcUpdateGameArtwork,
 } from '../services/tauriBridge';
 
 export type StoreFilter = 'All' | Storefront;
+export type ThemeMode = 'candy-on-black' | 'grid-mode';
+export type ColorMode = 'dark' | 'light';
 
 const STALL_ANGLES: Record<Storefront, number> = {
   Steam: -27,
@@ -42,20 +46,26 @@ interface LibraryState {
   activeGameId: string;
   selectedStorefront: StoreFilter;
   searchQuery: string;
-  theme: 'dark' | 'light';
+  theme: ThemeMode;
+  colorMode: ColorMode;
   drivesCount: number;
   isScanning: boolean;
   isBooting: boolean;
   rotorAngle: number;
   toastMessage: string | null;
+  artworkApiKey: string;
   customScanPaths: CustomScanPath[];
   isCustomPathsModalOpen: boolean;
   isSettingsModalOpen: boolean;
+  artworkPickerGameId: string | null;
   initializeLibrary: () => Promise<void>;
   setActiveGame: (gameId: string) => void;
   setSelectedStorefront: (storefront: StoreFilter) => void;
   setSearchQuery: (query: string) => void;
-  toggleTheme: () => void;
+  setTheme: (theme: ThemeMode) => void;
+  setColorMode: (mode: ColorMode) => void;
+  toggleColorMode: () => void;
+  initializeTheme: () => void;
   replayBootAnimation: () => void;
   completeBootAnimation: () => void;
   scanDrives: () => Promise<void>;
@@ -66,6 +76,9 @@ interface LibraryState {
   openGameFolder: (gameId: string) => Promise<void>;
   importLocalExe: (exePath: string, title?: string) => Promise<void>;
   fetchGameIcons: (gameIds?: string[]) => Promise<void>;
+  setArtworkApiKey: (key: string) => void;
+  fetchArtwork: (gameId: string, quiet?: boolean) => Promise<boolean>;
+  fetchArtworkAll: () => Promise<void>;
   clearToast: () => void;
   loadCustomScanPaths: () => Promise<void>;
   addCustomScanPath: (path: string) => Promise<void>;
@@ -79,6 +92,9 @@ interface LibraryState {
   closeCustomPathsModal: () => void;
   openSettingsModal: () => void;
   closeSettingsModal: () => void;
+  openArtworkPicker: (gameId: string) => void;
+  closeArtworkPicker: () => void;
+  applyArtwork: (gameId: string, artwork: { heroUrl: string | null; coverUrl: string | null; iconUrl: string | null; logoUrl: string | null; }) => Promise<void>;
 }
 
 export const useLibraryStore = create<LibraryState>((set, get) => ({
@@ -86,15 +102,18 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   activeGameId: '',
   selectedStorefront: 'All',
   searchQuery: '',
-  theme: 'dark',
+  theme: 'candy-on-black',
+  colorMode: 'dark',
   drivesCount: 3,
   isScanning: false,
   isBooting: true,
   rotorAngle: 0,
   toastMessage: null,
+  artworkApiKey: (typeof localStorage !== 'undefined' ? localStorage.getItem('gameyard-sgdb-key') : null) ?? '',
   customScanPaths: [],
   isCustomPathsModalOpen: false,
   isSettingsModalOpen: false,
+  artworkPickerGameId: null,
 
   initializeLibrary: async () => {
     try {
@@ -151,10 +170,45 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
 
   setSearchQuery: (query) => set({ searchQuery: query }),
 
-  toggleTheme: () => {
-    const nextTheme = get().theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', nextTheme);
-    set({ theme: nextTheme });
+  setTheme: (theme: ThemeMode) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('gameyard-theme', theme);
+    set({ theme });
+  },
+
+  setColorMode: (mode: ColorMode) => {
+    document.documentElement.setAttribute('data-color-mode', mode);
+    localStorage.setItem('gameyard-color-mode', mode);
+    set({ colorMode: mode });
+  },
+
+  toggleColorMode: () => {
+    get().setColorMode(get().colorMode === 'dark' ? 'light' : 'dark');
+  },
+
+  initializeTheme: () => {
+    let theme: ThemeMode = 'candy-on-black';
+    let colorMode: ColorMode = 'dark';
+
+    const savedColorMode = localStorage.getItem('gameyard-color-mode');
+    if (savedColorMode === 'light') colorMode = 'light';
+
+    const savedTheme = localStorage.getItem('gameyard-theme');
+    if (savedTheme === 'light') {
+      colorMode = 'light';
+      localStorage.setItem('gameyard-theme', 'candy-on-black');
+    } else if (savedTheme === 'grid-mode-light') {
+      theme = 'grid-mode';
+      colorMode = 'light';
+      localStorage.setItem('gameyard-theme', 'grid-mode');
+    } else if (savedTheme === 'grid-mode') {
+      theme = 'grid-mode';
+    }
+
+    localStorage.setItem('gameyard-color-mode', colorMode);
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-color-mode', colorMode);
+    set({ theme, colorMode });
   },
 
   replayBootAnimation: () => set({ isBooting: true }),
@@ -465,6 +519,52 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     }
   },
 
+  setArtworkApiKey: (key) => {
+    localStorage.setItem('gameyard-sgdb-key', key);
+    set({ artworkApiKey: key });
+  },
+
+  fetchArtwork: async (gameId, quiet = false) => {
+    const key = get().artworkApiKey;
+    if (!key) {
+      set({ toastMessage: 'Set a SteamGridDB API key in Settings > Appearance first.' });
+      return false;
+    }
+    const game = get().games.find((g) => g.id === gameId);
+    if (!game) return false;
+    try {
+      const art = await ipcListSteamGridDBArtwork(game.title, key);
+      const updated = await ipcUpdateGameArtwork(game.id, {
+        heroUrl: art.heroes[0]?.url ?? null,
+        coverUrl: art.grids[0]?.url ?? null,
+        iconUrl: art.icons[0]?.url ?? null,
+        logoUrl: art.logos[0]?.url ?? null,
+      });
+      set((state) => ({
+        games: state.games.map((g) => (g.id === game.id ? updated : g)),
+        toastMessage: quiet ? state.toastMessage : `Artwork loaded for ${art.game_name}.`,
+      }));
+      return true;
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      set({ toastMessage: `Artwork fetch failed: ${msg}` });
+      return false;
+    }
+  },
+
+  fetchArtworkAll: async () => {
+    if (!get().artworkApiKey) {
+      set({ toastMessage: 'Set a SteamGridDB API key in Settings > Appearance first.' });
+      return;
+    }
+    const targets = get().games;
+    let ok = 0;
+    for (const game of targets) {
+      if (await get().fetchArtwork(game.id, true)) ok += 1;
+    }
+    set({ toastMessage: `Artwork updated for ${ok} of ${targets.length} games.` });
+  },
+
   clearToast: () => set({ toastMessage: null }),
 
   loadCustomScanPaths: async () => {
@@ -577,4 +677,22 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
   openSettingsModal: () => set({ isSettingsModalOpen: true }),
 
   closeSettingsModal: () => set({ isSettingsModalOpen: false }),
+
+  openArtworkPicker: (gameId) => set({ artworkPickerGameId: gameId }),
+
+  closeArtworkPicker: () => set({ artworkPickerGameId: null }),
+
+  applyArtwork: async (gameId, artwork) => {
+    try {
+      const updated = await ipcUpdateGameArtwork(gameId, artwork);
+      set((state) => ({
+        games: state.games.map((g) => (g.id === gameId ? updated : g)),
+        artworkPickerGameId: null,
+        toastMessage: `Artwork updated for ${updated.title}.`,
+      }));
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      set({ toastMessage: `Artwork update failed: ${msg}` });
+    }
+  },
 }));

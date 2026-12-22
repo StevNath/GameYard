@@ -55,7 +55,11 @@ jobs:
         working-directory: src-tauri
 
       - name: Clean previous bundles
-        run: powershell Remove-Item -Recurse -Force src-tauri/target/release/bundle/* -ErrorAction SilentlyContinue
+        shell: pwsh
+        run: |
+          if (Test-Path "src-tauri/target/release/bundle") {
+            Remove-Item -Recurse -Force "src-tauri/target/release/bundle"
+          }
 
       - name: Build Tauri app
         run: npm run tauri build

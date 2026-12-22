@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { RefreshCw, Search, Sun, Moon, AlertTriangle, Settings } from 'lucide-react';
+import { RefreshCw, Search, AlertTriangle, Settings } from 'lucide-react';
 import { GameYardLogo } from './GameYardLogo';
 import { StoreFilter, useLibraryStore } from '../store/useLibraryStore';
 
@@ -17,13 +17,11 @@ export const HeaderCommandBar: React.FC = () => {
     games,
     selectedStorefront,
     searchQuery,
-    theme,
     drivesCount,
     isScanning,
     rotorAngle,
     setSelectedStorefront,
     setSearchQuery,
-    toggleTheme,
     replayBootAnimation,
     scanDrives,
     openSettingsModal,
@@ -113,7 +111,7 @@ export const HeaderCommandBar: React.FC = () => {
         )}
       </div>
 
-      {/* Right: Storefront Filter Tabs + Theme Toggle */}
+      {/* Right: Storefront Filter Tabs + Settings */}
       <div className="flex items-center gap-1.5 overflow-x-auto">
         {STORE_TABS.map((tab) => {
           const isActive = selectedStorefront === tab.id;
@@ -152,19 +150,6 @@ export const HeaderCommandBar: React.FC = () => {
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={toggleTheme}
-          title={
-            theme === 'dark'
-              ? 'Switch to Daylight Mode'
-              : 'Switch to Candy-on-Black Dark Mode'
-          }
-          className="min-h-[44px] min-w-[44px] px-2.5 rounded-gySm bg-gy-elevated border border-gy-border text-gy-muted hover:text-gy-ink active:scale-[0.98] transition-all flex items-center justify-center cursor-pointer ml-1"
-        >
-          {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </button>
 
         <button
           type="button"

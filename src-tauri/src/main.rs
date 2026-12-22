@@ -4,6 +4,7 @@
 mod db;
 mod launcher;
 mod scanners;
+mod steamgriddb;
 
 use db::{Database, LaunchResult};
 use launcher::{process_watcher, icon_extractor};
@@ -14,7 +15,6 @@ use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Manager, State};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{TrayIconBuilder, TrayIconEvent};
-use tauri::Emitter;
 
 struct LauncherState {
     watchers: Arc<Mutex<HashMap<String, launcher::process_watcher::WatcherHandle>>>,
@@ -278,6 +278,42 @@ fn uninstall_game(
 }
 
 #[tauri::command]
+async fn list_steamgriddb_artwork(
+    game_title: String,
+    api_key: String,
+) -> Result<serde_json::Value, String> {
+    let client = steamgriddb::SteamGridDBClient::new(api_key);
+    let game = client
+        .search_game(&game_title)
+        .await?
+        .ok_or_else(|| format!("Game '{}' not found in SteamGridDB", game_title))?;
+    let heroes = client.get_artwork("heroes", game.id, 12).await?;
+    let grids = client.get_artwork("grids", game.id, 12).await?;
+    let icons = client.get_artwork("icons", game.id, 12).await?;
+    let logos = client.get_artwork("logos", game.id, 12).await?;
+    Ok(serde_json::json!({
+        "game_id": game.id,
+        "game_name": game.name,
+        "heroes": heroes,
+        "grids": grids,
+        "icons": icons,
+        "logos": logos,
+    }))
+}
+
+#[tauri::command]
+fn update_game_artwork(
+    game_id: String,
+    hero_url: Option<String>,
+    cover_url: Option<String>,
+    icon_url: Option<String>,
+    logo_url: Option<String>,
+    state: State<'_, Database>,
+) -> Result<db::GameItem, String> {
+    db::update_game_artwork(&state, &game_id, hero_url, cover_url, icon_url, logo_url)
+}
+
+#[tauri::command]
 fn hide_to_tray(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("main") {
         window.hide().map_err(|e| e.to_string())?;
@@ -337,6 +373,8 @@ fn main() {
             delete_game,
             uninstall_game,
             update_game_icon,
+            list_steamgriddb_artwork,
+            update_game_artwork,
             hide_to_tray,
             show_from_tray
         ])
