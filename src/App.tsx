@@ -6,6 +6,7 @@ import { LibraryIndexTable } from './components/LibraryIndexTable';
 import { StartupSplash } from './components/StartupSplash';
 import { CustomScanPathManager } from './components/CustomScanPathManager';
 import { SettingsModal } from './components/SettingsModal';
+import { ArtworkPickerModal } from './components/ArtworkPickerModal';
 import { ConsoleGridMode } from './components/ConsoleGridMode';
 import { useLibraryStore } from './store/useLibraryStore';
 import { Terminal } from 'lucide-react';
@@ -33,9 +34,12 @@ export const App: React.FC = () => {
     initializeTheme();
   }, [initializeLibrary, initializeTheme]);
 
+  const isGridTheme = theme === 'grid-mode';
+
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if (isBooting) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
       const isInputFocused = tag === 'input' || tag === 'textarea';
 
@@ -57,11 +61,11 @@ export const App: React.FC = () => {
       {/* Startup Turntable Boot Animation Overlay */}
       {isBooting && <StartupSplash onComplete={completeBootAnimation} />}
 
-      {/* Zona 1: Top Command Header (64px) */}
-      <HeaderCommandBar />
+      {/* Zona 1: Top Command Header (64px) - hidden in Grid Mode */}
+      {!isGridTheme && <HeaderCommandBar />}
 
       {/* Main Workspace: Adapt layout according to active theme */}
-      {theme === 'grid-mode' ? (
+      {isGridTheme ? (
         <ConsoleGridMode />
       ) : (
         /* Standard 2-Column 3-Zone Workspace below Header */
@@ -108,6 +112,9 @@ export const App: React.FC = () => {
         onClose={closeSettingsModal}
         onPathsChanged={() => {}}
       />
+
+      {/* Artwork Picker Modal */}
+      <ArtworkPickerModal />
     </div>
   );
 };

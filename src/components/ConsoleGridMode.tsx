@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, FolderOpen, RefreshCw, Zap, Search, Shield, Award } from 'lucide-react';
+import { Play, FolderOpen, Zap, Search, Settings } from 'lucide-react';
 import { useLibraryStore } from '../store/useLibraryStore';
 
 export const ConsoleGridMode: React.FC = () => {
@@ -14,15 +14,14 @@ export const ConsoleGridMode: React.FC = () => {
     setSelectedStorefront,
     openGameFolder,
     toggleAutoKillRule,
+    openSettingsModal,
   } = useLibraryStore();
 
   const activeGame = games.find((g) => g.id === activeGameId) || games[0];
 
   const filteredGames = games.filter((game) => {
     const matchesSearch =
-      !searchQuery ||
-      game.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      game.developer?.toLowerCase().includes(searchQuery.toLowerCase());
+      !searchQuery || game.title.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStore =
       selectedStorefront === 'All' || game.storefront === selectedStorefront;
     return matchesSearch && matchesStore;
@@ -42,13 +41,22 @@ export const ConsoleGridMode: React.FC = () => {
               onClick={() => setSelectedStorefront(store)}
               className={`px-4 py-2 rounded-full font-mono text-xs font-semibold cursor-pointer transition-all ${
                 selectedStorefront === store
-                  ? 'bg-gy-elevated text-gy-accent border border-gy-accent shadow-[0_0_12px_rgba(74,222,128,0.2)]'
+                  ? 'bg-gy-elevated text-gy-accent border border-gy-accent'
                   : 'bg-gy-surface text-gy-muted hover:text-gy-ink border border-gy-border'
               }`}
             >
               {store}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={openSettingsModal}
+            title="Open Settings"
+            aria-label="Open Settings"
+            className="min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-gy-surface border border-gy-border text-gy-muted hover:text-gy-ink cursor-pointer transition-all flex items-center justify-center shrink-0"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
         </div>
 
         {/* Search Bar */}
@@ -66,26 +74,34 @@ export const ConsoleGridMode: React.FC = () => {
 
       {/* Featured Hero Banner */}
       {activeGame && (
-        <div className="relative rounded-2xl bg-gy-surface border border-gy-border p-6 overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-xl">
-          <div className="space-y-3 z-10 max-w-xl">
+        <div className="relative rounded-2xl bg-gy-surface border border-gy-border px-4 py-3 overflow-hidden flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          {activeGame.hero_cache_path && (
+            <img
+              src={activeGame.hero_cache_path}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+            />
+          )}
+          <div className="space-y-1.5 z-10 max-w-lg">
             <div className="flex items-center gap-2 font-mono text-xs text-gy-accent">
               <span className="px-2 py-0.5 rounded bg-gy-accent/10 border border-gy-accent/30">
                 {activeGame.storefront}
               </span>
               <span>{activeGame.install_state.toUpperCase()}</span>
             </div>
-            <h1 className="font-display font-black text-3xl md:text-4xl text-gy-ink tracking-tight">
+            <h1 className="font-display font-black text-xl md:text-2xl text-gy-ink tracking-tight">
               {activeGame.title}
             </h1>
-            <p className="text-xs text-gy-muted font-mono line-clamp-2">
+            <p className="text-xs text-gy-muted font-mono line-clamp-1">
               {activeGame.install_dir || activeGame.executable_path || 'Indexed binary location'}
             </p>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => triggerGameAction(activeGame.id)}
-                className="px-6 py-3 rounded-xl bg-gy-accent text-gy-accent-ink font-sans font-bold text-sm flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all shadow-[0_0_20px_rgba(74,222,128,0.3)] cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-gy-accent text-gy-accent-ink font-sans font-bold text-xs flex items-center gap-2 hover:opacity-90 active:scale-95 transition-all cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>PLAY NOW</span>
@@ -94,7 +110,7 @@ export const ConsoleGridMode: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openGameFolder(activeGame.id)}
-                className="p-3 rounded-xl bg-gy-elevated border border-gy-border text-gy-muted hover:text-gy-ink cursor-pointer transition-colors"
+                className="p-2.5 rounded-xl bg-gy-elevated border border-gy-border text-gy-muted hover:text-gy-ink cursor-pointer transition-colors"
                 title="Open Folder"
               >
                 <FolderOpen className="w-4 h-4" />
@@ -103,7 +119,7 @@ export const ConsoleGridMode: React.FC = () => {
               <button
                 type="button"
                 onClick={() => toggleAutoKillRule(activeGame.id)}
-                className={`p-3 rounded-xl border cursor-pointer transition-colors ${
+                className={`p-2.5 rounded-xl border cursor-pointer transition-colors ${
                   activeGame.auto_kill_client
                     ? 'bg-gy-accent/10 border-gy-accent text-gy-accent'
                     : 'bg-gy-elevated border-gy-border text-gy-muted hover:text-gy-ink'
@@ -116,15 +132,15 @@ export const ConsoleGridMode: React.FC = () => {
           </div>
 
           {/* Game Icon / Artwork Preview */}
-          <div className="w-44 h-44 rounded-xl bg-gy-elevated border border-gy-border shrink-0 flex items-center justify-center overflow-hidden">
+          <div className="w-20 h-20 rounded-xl bg-gy-elevated border border-gy-border shrink-0 flex items-center justify-center overflow-hidden">
             {activeGame.icon_cache_path ? (
               <img
                 src={activeGame.icon_cache_path}
                 alt={activeGame.title}
-                className="w-28 h-28 object-contain"
+                className="w-14 h-14 object-contain"
               />
             ) : (
-              <div className="font-display font-bold text-4xl text-gy-muted/30">
+              <div className="font-display font-bold text-xl text-gy-muted/30">
                 {activeGame.title.slice(0, 2).toUpperCase()}
               </div>
             )}
@@ -147,13 +163,21 @@ export const ConsoleGridMode: React.FC = () => {
                 onClick={() => setActiveGame(game.id)}
                 className={`group relative aspect-[2/3] rounded-xl bg-gy-surface border transition-all cursor-pointer overflow-hidden flex flex-col justify-between p-3 ${
                   isActive
-                    ? 'border-gy-accent ring-2 ring-gy-accent/50 scale-[1.03] shadow-[0_0_24px_rgba(74,222,128,0.25)]'
+                    ? 'border-gy-accent ring-2 ring-gy-accent/50 scale-[1.03]'
                     : 'border-gy-border hover:border-gy-muted hover:scale-[1.01]'
                 }`}
               >
+                {game.cover_cache_path && (
+                  <img
+                    src={game.cover_cache_path}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover opacity-60"
+                  />
+                )}
                 {/* Store Badge */}
                 <div className="flex items-center justify-between z-10">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-black/60 backdrop-blur border border-white/10 text-gy-ink">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-gy-surface/80 border border-gy-border text-gy-ink">
                     {game.storefront}
                   </span>
                   {game.auto_kill_client && (
@@ -177,7 +201,7 @@ export const ConsoleGridMode: React.FC = () => {
                 </div>
 
                 {/* Bottom Title Info */}
-                <div className="z-10 bg-black/70 backdrop-blur rounded-lg p-2 border border-white/5">
+                <div className="z-10 bg-gy-surface/80 rounded-lg p-2 border border-gy-border">
                   <div className="font-sans font-bold text-xs text-gy-ink truncate">
                     {game.title}
                   </div>

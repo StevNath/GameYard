@@ -31,6 +31,8 @@ export interface GameItem {
   status_message: string;
   icon_cache_path: string | null;
   cover_cache_path: string | null;
+  hero_cache_path?: string | null;
+  logo_cache_path?: string | null;
   total_playtime_seconds: number;
   last_played_at: string | null;
   pin_slot: 0 | 1 | 2;
@@ -38,6 +40,13 @@ export interface GameItem {
   icon_theme: IconTheme;
   created_at: string;
   updated_at: string;
+}
+
+export interface ArtworkOption {
+  id: number;
+  score: number;
+  url: string;
+  thumb: string;
 }
 
 export interface ScanSummary {

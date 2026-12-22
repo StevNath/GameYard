@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { GameItem, LaunchResult, ScanSummary, Storefront, IconData, ScanProgress, CustomScanPath } from '../types/game';
+import { GameItem, LaunchResult, ScanSummary, Storefront, IconData, ScanProgress, CustomScanPath, ArtworkOption } from '../types/game';
 import { listen, Event } from '@tauri-apps/api/event';
 
 const GB = 1024 * 1024 * 1024;
@@ -392,6 +392,37 @@ export async function ipcDeleteGame(gameId: string): Promise<boolean> {
 export async function ipcUninstallGame(gameId: string): Promise<string> {
   if (isTauriRuntime()) {
     return await invoke<string>('uninstall_game', { gameId });
+  }
+  throw new Error('Not in Tauri runtime');
+}
+
+export interface ArtworkList {
+  game_id: number;
+  game_name: string;
+  heroes: ArtworkOption[];
+  grids: ArtworkOption[];
+  icons: ArtworkOption[];
+  logos: ArtworkOption[];
+}
+
+export async function ipcListSteamGridDBArtwork(gameTitle: string, apiKey: string): Promise<ArtworkList> {
+  if (isTauriRuntime()) {
+    return await invoke<ArtworkList>('list_steamgriddb_artwork', { gameTitle, apiKey });
+  }
+  throw new Error('Not in Tauri runtime');
+}
+
+export async function ipcUpdateGameArtwork(
+  gameId: string,
+  artwork: {
+    heroUrl: string | null;
+    coverUrl: string | null;
+    iconUrl: string | null;
+    logoUrl: string | null;
+  }
+): Promise<GameItem> {
+  if (isTauriRuntime()) {
+    return await invoke<GameItem>('update_game_artwork', { gameId, ...artwork });
   }
   throw new Error('Not in Tauri runtime');
 }

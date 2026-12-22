@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, FolderPlus, Info, Award, Tag, Palette, Check } from 'lucide-react';
+import { X, FolderPlus, Info, Award, Tag, Palette, Check, Moon, Sun } from 'lucide-react';
 import { CustomScanPathManager } from './CustomScanPathManager';
 import { useLibraryStore, ThemeMode } from '../store/useLibraryStore';
 
@@ -19,15 +19,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onPathsChanged,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('scan-paths');
-  const { theme, setTheme } = useLibraryStore();
+  const { theme, setTheme, colorMode, setColorMode, artworkApiKey, setArtworkApiKey, fetchArtworkAll } =
+    useLibraryStore();
+  const [keyDraft, setKeyDraft] = useState(artworkApiKey);
 
   if (!isOpen) return null;
 
   const themes: { id: ThemeMode; name: string; desc: string; bg: string; accent: string; layoutText: string }[] = [
     {
       id: 'candy-on-black',
-      name: 'Candy-on-Black (Default)',
-      desc: 'Utilitarian pitch-black canvas with 3-Zone launcher layout',
+      name: 'Candy-on-Black',
+      desc: '3-Zone launcher layout',
       bg: '#000000',
       accent: '#93F1F7',
       layoutText: '3-Zone Layout',
@@ -35,18 +37,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     {
       id: 'grid-mode',
       name: 'Grid Mode',
-      desc: 'Dark navy console-first design with 6-column poster grid',
+      desc: 'Console-first layout with 6-column poster grid',
       bg: '#0E141B',
       accent: '#4ADE80',
       layoutText: 'Console Grid Mode',
-    },
-    {
-      id: 'light',
-      name: 'Light Mode',
-      desc: 'Clean light theme for bright environments',
-      bg: '#F4F4F0',
-      accent: '#111111',
-      layoutText: '3-Zone Layout',
     },
   ];
 
@@ -142,10 +136,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="p-6 space-y-4">
               <div>
                 <h3 className="font-display font-bold text-sm text-gy-ink uppercase tracking-tight">
-                  THEME & LAYOUT SELECTION
+                  THEME & LAYOUT
                 </h3>
                 <p className="font-mono text-xs text-gy-muted mt-1">
-                  Choose your preferred launcher theme. Themes adapt both color palette and layout architecture.
+                  Choose the launcher layout.
                 </p>
               </div>
 
@@ -197,6 +191,69 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   );
                 })}
+              </div>
+
+              <div>
+                <h3 className="font-display font-bold text-sm text-gy-ink uppercase tracking-tight">
+                  APPEARANCE
+                </h3>
+                <p className="font-mono text-xs text-gy-muted mt-1 mb-3">
+                  Switch between dark and light palette for the selected layout.
+                </p>
+                <div className="inline-flex rounded-gySm border border-gy-border overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setColorMode('dark')}
+                    className={`min-h-[44px] px-4 font-sans text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
+                      colorMode === 'dark' ? 'bg-gy-ink text-gy-bg' : 'bg-gy-elevated text-gy-muted hover:text-gy-ink'
+                    }`}
+                  >
+                    <Moon className="w-3.5 h-3.5" />
+                    <span>Dark Mode</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setColorMode('light')}
+                    className={`min-h-[44px] px-4 font-sans text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
+                      colorMode === 'light' ? 'bg-gy-ink text-gy-bg' : 'bg-gy-elevated text-gy-muted hover:text-gy-ink'
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5" />
+                    <span>Light Mode</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-gy-bg border border-gy-border rounded-gySm p-4 space-y-3">
+                <h3 className="font-display font-bold text-sm text-gy-ink uppercase tracking-tight">
+                  STEAMGRIDDB ARTWORK
+                </h3>
+                <p className="font-mono text-xs text-gy-muted">
+                  Paste your SteamGridDB API key to fetch hero banners, cover art and icons for your library.
+                </p>
+                <input
+                  type="text"
+                  value={keyDraft}
+                  onChange={(e) => setKeyDraft(e.target.value)}
+                  placeholder="SteamGridDB API key"
+                  className="w-full min-h-[44px] px-3 bg-gy-surface border border-gy-border rounded-gySm font-mono text-xs text-gy-ink focus:border-[#93F1F7] focus:outline-none"
+                />
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setArtworkApiKey(keyDraft.trim())}
+                    className="flex-1 min-h-[44px] px-3 rounded-gySm bg-gy-elevated border border-gy-border text-gy-ink text-xs font-semibold hover:border-gy-muted active:scale-[0.98] cursor-pointer transition-all"
+                  >
+                    Save Key
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fetchArtworkAll()}
+                    className="flex-1 min-h-[44px] px-3 rounded-gySm bg-gy-accent text-gy-accent-ink text-xs font-semibold hover:opacity-90 active:scale-[0.98] cursor-pointer transition-all"
+                  >
+                    Fetch Artwork for All Games
+                  </button>
+                </div>
               </div>
             </div>
           )}

@@ -12,6 +12,7 @@ import {
   Timer,
   Trash2,
   Edit3,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { GameIconTile } from './GameIconTile';
@@ -29,6 +30,7 @@ export const ActiveLaunchStage: React.FC = () => {
     updateGameLocation,
     deleteGame,
     uninstallGame,
+    openArtworkPicker,
   } = useLibraryStore();
 
   const [showImportBox, setShowImportBox] = useState(false);
@@ -145,6 +147,14 @@ export const ActiveLaunchStage: React.FC = () => {
 
         {/* Cover Art & Executable Binary Preview Slot (392x176) */}
         <div className="h-[176px] w-full rounded-gyMd bg-gy-elevated border border-gy-border p-4 flex flex-col justify-between relative overflow-hidden">
+          {(activeGame.hero_cache_path ?? activeGame.cover_cache_path) && (
+            <img
+              src={activeGame.hero_cache_path ?? activeGame.cover_cache_path ?? undefined}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+            />
+          )}
           {/* Top Row: Storefront Badge + Drive Letter + Status Pill */}
           <div className="flex items-center justify-between gap-2 z-10">
             <div className="flex items-center gap-2">
@@ -432,6 +442,15 @@ export const ActiveLaunchStage: React.FC = () => {
         >
           <Edit3 className="w-3.5 h-3.5 text-[#93F1F7]" />
           <span>Edit .EXE Location</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openArtworkPicker(activeGame.id)}
+          className="min-h-[44px] px-3 rounded-gySm bg-gy-elevated border border-gy-border text-gy-ink hover:border-[#93F1F7] active:scale-[0.98] text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-all"
+        >
+          <ImageIcon className="w-3.5 h-3.5 text-[#93F1F7]" />
+          <span>Change Artwork</span>
         </button>
 
         <button

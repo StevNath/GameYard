@@ -27,7 +27,7 @@
   --gy-warning: #f59e0b;
 }
 
-[data-theme='light'] {
+[data-color-mode='light'] {
   --gy-bg: #f4f4f0;
   --gy-surface: #ffffff;
   --gy-elevated: #eaeae4;
@@ -37,6 +37,11 @@
   --gy-accent: #111111;
   --gy-accent-ink: #ffffff;
   --gy-warning: #d97706;
+}
+
+[data-theme='grid-mode'][data-color-mode='light'] {
+  --gy-accent: #15803d;
+  --gy-accent-ink: #ffffff;
 }
 
 * {
